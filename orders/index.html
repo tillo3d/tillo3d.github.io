@@ -767,6 +767,12 @@ body.role-staff #navPrint .owner-tab, body.role-timur #navPrint .owner-tab { dis
       <div class="field"><label for="oPre">Предоплата, ₸</label><input id="oPre" inputmode="decimal" placeholder="0"></div>
     </div>
     <div class="field"><label class="check"><input type="checkbox" id="oFull"> Клиент оплатил полностью</label></div>
+    <div class="grp">Дополнительные расходы <span style="font-weight:400;text-transform:none">(необязательно)</span></div>
+    <div class="field">
+      <div class="parts" id="oExtras"></div>
+      <div style="display:flex;gap:8px;align-items:center"><input id="oExName" class="search" placeholder="На что, например: Клей" style="flex:1 1 auto;min-width:0"><input id="oExSum" class="search" inputmode="decimal" placeholder="Сколько ₸" style="flex:0 0 96px;min-width:0"><button type="button" class="btn ghost" id="oExAdd" style="flex:0 0 auto">Добавить</button></div>
+      <div class="status" style="text-align:left">Вычитаются из остатка заказа, как пластик и дизайн.</div>
+    </div>
     <div class="grp">Пластик</div>
     <div class="field">
       <label>Напечатано частями, г</label>
@@ -1523,10 +1529,10 @@ async function saveOp(del) {
 }
 
 /* =====================  РАЗДЕЛЫ И 3D-ПЕЧАТЬ  ===================== */
-const RANGE3D = "'3D-заказы'!A1:AD";
+const RANGE3D = "'3D-заказы'!A1:AE";
 const C3 = ['ID', '№', 'Дата заказа', 'Месяц', 'Плановая дата', 'Клиент', 'Описание', 'Статус', 'Цена заказа, ₸', 'Предоплата, ₸',
   'Пластик, г (части через +)', 'Цена пластика, ₸/г', 'Дизайнер', 'Оплата дизайнеру', 'Валюта', 'Курс ₽→₸', 'Доля Асета, %', 'Рассчитались', 'Примечание', 'Источник',
-  'Передан клиенту (факт)', 'Сканирование, ₸', 'Сканировал', 'Состав (готово/всего)', 'Обработал', 'Доля Амира, %', 'Телефон', 'Оплачено полностью', 'На выдаче', 'Выдал'];
+  'Передан клиенту (факт)', 'Сканирование, ₸', 'Сканировал', 'Состав (готово/всего)', 'Обработал', 'Доля Амира, %', 'Телефон', 'Оплачено полностью', 'На выдаче', 'Выдал', 'Доп. расходы'];
 
 /* «Капибара 8/28; Сова 0/10» ↔ [{name, done, total}] */
 function parseItems(s) {
@@ -1536,6 +1542,14 @@ function parseItems(s) {
   }).filter(Boolean);
 }
 const itemsText = list => list.map(i => `${i.name.replace(/[;\/]/g, ' ').trim() || 'Всего'} ${i.done}/${i.total}`).join('; ');
+/* «Клей: 1500; Доставка: 800» ↔ [{name, sum}] — дополнительные расходы заказа */
+function parseExtras(s) {
+  return String(s || '').split(/[;\n]+/).map(x => x.trim()).filter(Boolean).map(x => {
+    const m = x.match(/^(.*?)[\s:—–-]*(\d+(?:[.,]\d+)?)$/);
+    return m ? { name: m[1].trim() || 'Расход', sum: parseFloat(m[2].replace(',', '.')) } : null;
+  }).filter(Boolean);
+}
+const extrasText = list => list.map(e => `${e.name.replace(/[;:]/g, ' ').trim() || 'Расход'}: ${String(e.sum).replace('.', ',')}`).join('; ');
 const itemsSum = list => ({ done: list.reduce((s, i) => s + i.done, 0), total: list.reduce((s, i) => s + i.total, 0) });
 const STATUSES = [
   ['На согласовании', 's-talk'], ['Моделируется', 's-model'], ['В очереди', 's-queue'], ['Печатается', 's-print'], ['Постобработка', 's-post'],
@@ -1580,7 +1594,7 @@ function ingest3d(values) {
       plPrice: g(r, 'Цена пластика, ₸/г') === '' ? 5 : num(g(r, 'Цена пластика, ₸/г')),
       des: g(r, 'Дизайнер'), desPay: num(g(r, 'Оплата дизайнеру')), cur: g(r, 'Валюта') || '₽',
       rate: g(r, 'Курс ₽→₸') === '' ? 5.5 : num(g(r, 'Курс ₽→₸')), share: g(r, 'Доля Асета, %') === '' ? null : num(g(r, 'Доля Асета, %')),
-      paid: g(r, 'Рассчитались'), note: g(r, 'Примечание'), src: g(r, 'Источник'), items: parseItems(g(r, 'Состав (готово/всего)')),
+      paid: g(r, 'Рассчитались'), note: g(r, 'Примечание'), src: g(r, 'Источник'), items: parseItems(g(r, 'Состав (готово/всего)')), extras: parseExtras(g(r, 'Доп. расходы')),
       fullPaid: /^(да|1|true)$/i.test(g(r, 'Оплачено полностью')), handoverAt: g(r, 'На выдаче'), issuedBy: g(r, 'Выдал'), phone: cleanPhone(g(r, 'Телефон')) || findPhone(g(r, 'Примечание'), g(r, 'Клиент')), handler: g(r, 'Обработал'), amirPct: g(r, 'Доля Амира, %') === '' ? null : num(g(r, 'Доля Амира, %')),
       staffView: sIx >= 0, salary: sIx >= 0 && r[sIx] !== '' && r[sIx] != null ? num(String(r[sIx])) : null };
     let m = g(r, 'Месяц').replace(/^'/, '');
@@ -1598,7 +1612,8 @@ function calc3d(o) {
   o.scan = o.scan || 0;
   o.isMeScan = !!o.scan && ME.test(o.scanner || '');
   o.scanHalf = o.scan / 2;
-  o.net = (o.price || 0) - o.desT - o.material;   // скан оплачивается отдельно, сверх цены
+  o.extraT = (o.extras || []).reduce((t, e) => t + e.sum, 0);
+  o.net = (o.price || 0) - o.desT - o.material - o.extraT;   // скан оплачивается отдельно, сверх цены
   o.myShare = o.net * o.share / 100;
   o.isAmir = AMIR.test(o.handler || ''); o.isAlina = ALINA.test(o.handler || ''); o.isNurd = NURD.test(o.handler || '');
   o.isStaff = o.isAmir || o.isAlina || o.isNurd; o.staffName = o.isAmir ? 'Амир' : o.isAlina ? 'Алина' : o.isNurd ? 'Нурдаулет' : '';   // заказ обработал помощник: ему 10% (из моих 35%)
@@ -1981,9 +1996,9 @@ function renderPStats() {
   ].map(([l, v, s]) => `<div class="cell"><span class="label">${l}</span><span class="v num">${v}</span><span class="s">${s}</span></div>`).join('');
   barChart($('ppChart'), per, { avg, sel: pMonth, money: true, click: k => { pMonth = k; go('p-orders'); } });
   const parts = [['Мне (доля)', sum(list, o => o.myShare), 'var(--accent)'], ['Мне (дизайн)', sum(p3().filter(o => set.has(o.month) && (o.counts || o.designOnly) && o.isMeDes), o => o.desT), 'var(--accent)'],
-    ['Мне (скан)', sum(list.filter(o => o.isMeScan), o => o.scanHalf), 'var(--accent)'], ['Тимуру', sum(list, o => o.partner), 'var(--bar)'], ['Амиру', sum(list.filter(o => o.isAmir), o => o.amir), 'var(--amber)'], ['Алине', sum(list.filter(o => o.isAlina), o => o.amir), 'var(--amber)'], ['Нурдаулету', sum(list.filter(o => o.isNurd), o => o.amir), 'var(--amber)'], ['Сканерам', sum(list.filter(o => o.scan && !o.isMeScan && !TIMUR.test(o.scanner || '')), o => o.scanHalf), 'var(--amber)'], ['Дизайнерам', sum(list.filter(o => !o.isMeDes), o => o.desT), 'var(--amber)'], ['Пластик', sum(list, o => o.material), 'var(--blue)']].filter(x => x[1]);
-  if (limited) parts.splice(0, parts.length, ['Мне', sum(list, o => o.mine), 'var(--accent)'], ['Асету', sum(list, o => o.ownerMine), 'var(--bar)'], ['Амиру', sum(list.filter(o => o.isAmir), o => o.amir), 'var(--amber)'], ['Алине', sum(list.filter(o => o.isAlina), o => o.amir), 'var(--amber)'], ['Нурдаулету', sum(list.filter(o => o.isNurd), o => o.amir), 'var(--amber)'], ['Дизайнерам', sum(list.filter(o => !o.isMeDes), o => o.desT), 'var(--amber)'], ['Пластик', sum(list, o => o.material), 'var(--blue)']);
-  if (MGR()) parts.splice(0, parts.length, ...[['Мне', sum(list, o => o.mine), 'var(--accent)'], ['Дизайн', sum(list, o => o.desT), 'var(--amber)'], ['Пластик', sum(list, o => o.material), 'var(--blue)']].filter(x => x[1]));
+    ['Мне (скан)', sum(list.filter(o => o.isMeScan), o => o.scanHalf), 'var(--accent)'], ['Тимуру', sum(list, o => o.partner), 'var(--bar)'], ['Амиру', sum(list.filter(o => o.isAmir), o => o.amir), 'var(--amber)'], ['Алине', sum(list.filter(o => o.isAlina), o => o.amir), 'var(--amber)'], ['Нурдаулету', sum(list.filter(o => o.isNurd), o => o.amir), 'var(--amber)'], ['Сканерам', sum(list.filter(o => o.scan && !o.isMeScan && !TIMUR.test(o.scanner || '')), o => o.scanHalf), 'var(--amber)'], ['Дизайнерам', sum(list.filter(o => !o.isMeDes), o => o.desT), 'var(--amber)'], ['Пластик', sum(list, o => o.material), 'var(--blue)'], ...(sum(list, o => o.extraT || 0) ? [['Расходы', sum(list, o => o.extraT || 0), 'var(--blue)']] : [])].filter(x => x[1]);
+  if (limited) parts.splice(0, parts.length, ['Мне', sum(list, o => o.mine), 'var(--accent)'], ['Асету', sum(list, o => o.ownerMine), 'var(--bar)'], ['Амиру', sum(list.filter(o => o.isAmir), o => o.amir), 'var(--amber)'], ['Алине', sum(list.filter(o => o.isAlina), o => o.amir), 'var(--amber)'], ['Нурдаулету', sum(list.filter(o => o.isNurd), o => o.amir), 'var(--amber)'], ['Дизайнерам', sum(list.filter(o => !o.isMeDes), o => o.desT), 'var(--amber)'], ['Пластик', sum(list, o => o.material), 'var(--blue)'], ...(sum(list, o => o.extraT || 0) ? [['Расходы', sum(list, o => o.extraT || 0), 'var(--blue)']] : []));
+  if (MGR()) parts.splice(0, parts.length, ...[['Мне', sum(list, o => o.mine), 'var(--accent)'], ['Дизайн', sum(list, o => o.desT), 'var(--amber)'], ['Пластик', sum(list, o => o.material), 'var(--blue)'], ...(sum(list, o => o.extraT || 0) ? [['Расходы', sum(list, o => o.extraT || 0), 'var(--blue)']] : [])].filter(x => x[1]));
   const mx = Math.max(...parts.map(x => Math.abs(x[1])), 1);
   renderProf(list);
   $('ppMix').innerHTML = parts.map(([t, v, c]) => `<div class="hb"><span>${t}</span><b class="num">${money(v)} ₸${rev ? ' · ' + Math.round(v / rev * 100) + '%' : ''}</b><div class="track"><i style="width:${(Math.abs(v) / mx * 100).toFixed(1)}%;background:${c}"></i></div></div>`).join('') || '<div class="hint">Нет данных.</div>';
@@ -2401,7 +2416,7 @@ async function saveOrderRow(o, patch) {
       // проверяем, что строка на месте (таблицу могли поменять)
       const chk = await mcp.callTool(SERVER, 'get_values', { spreadsheetId: SHEET_ID, range: `'3D-заказы'!A${o.row}` }, { cache: false });
       const v = payloadValues(chk); if (!v || !v[0] || v[0][0] !== o.id) throw { code: 'moved', message: 'Таблица изменилась. Нажмите «Обновить» и повторите.' };
-      return mcp.callTool(SERVER, 'update_values', { spreadsheetId: SHEET_ID, range: `'3D-заказы'!A${o.row}:AB${o.row}`, values: [row] });
+      return mcp.callTool(SERVER, 'update_values', { spreadsheetId: SHEET_ID, range: `'3D-заказы'!A${o.row}:AE${o.row}`, values: [row] });
     }
     return mcp.callTool(SERVER, 'append_values', { spreadsheetId: SHEET_ID, range: "'3D-заказы'!A1", values: [row] });
   }
@@ -2413,7 +2428,7 @@ async function saveOrderRow(o, patch) {
 }
 
 /* ---------- карточка заказа ---------- */
-let oParts = [], oItems = [], oStatus = 'На согласовании';
+let oParts = [], oItems = [], oExtras = [], oStatus = 'На согласовании';
 function openOrder(id) {
   const o = id ? p3().find(x => x.id === id) : null;
   editing = o;
@@ -2422,6 +2437,7 @@ function openOrder(id) {
   oStatus = o ? o.status : 'На согласовании';
   oParts = o ? o.parts.slice() : [];
   oItems = o ? o.items.map(i => ({ ...i })) : [];
+  oExtras = o ? (o.extras || []).map(e => ({ ...e })) : []; $('oExName').value = ''; $('oExSum').value = '';
   $('oItName').value = ''; $('oItQty').value = '';
   $('oClient').value = o ? o.client : '';
   $('oShareL').textContent = limited ? 'Доля Асета в этом заказе, %' : 'Моя доля в этом заказе, %'; $('oPaidL').textContent = limited ? 'Я рассчитался с Асетом' : 'Тимур со мной рассчитался';
@@ -2460,7 +2476,7 @@ function drawPhone() {
 $('oPhone').addEventListener('input', drawPhone);
 $('oCopy').onclick = () => { const ph = cleanPhone($('oPhone').value); try { navigator.clipboard.writeText(ph); $('oCopy').textContent = 'Скопировано'; setTimeout(() => $('oCopy').textContent = 'Копировать', 1500); } catch (e) {} };
 function formOrder() {
-  const o = { parts: oParts, plPrice: num($('oPlPrice').value) || 0, desPay: num($('oDesPay').value), cur: ordCur, rate: num($('oRate').value) || 0,
+  const o = { parts: oParts, extras: oExtras, plPrice: num($('oPlPrice').value) || 0, desPay: num($('oDesPay').value), cur: ordCur, rate: num($('oRate').value) || 0,
     des: $('oDes').value.trim(), price: $('oPrice').value.trim() === '' ? null : num($('oPrice').value), pre: num($('oPre').value), fullPaid: $('oFull').checked,
     share: num($('oShare').value), status: oStatus, scan: num($('oScan').value), scanner: $('oScanner').value.trim(),
     handler: $('oHandler').value, amirPct: editing && editing.isStaff && editing.staffName === $('oHandler').value ? editing.amirPct : null };
@@ -2486,14 +2502,16 @@ function drawOrderForm() {
   $('oParts').innerHTML = oParts.length ? oParts.map((g, i) => `<span class="part">${money(g)} г<button type="button" data-i="${i}" aria-label="Убрать">×</button></span>`).join('') + `<span class="status">итого ${money(oParts.reduce((s, x) => s + x, 0))} г</span>` : '<span class="status">Пока ничего не напечатано</span>';
   $('oParts').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { oParts.splice(+b.dataset.i, 1); drawOrderForm(); });
   drawItems();
+  $('oExtras').innerHTML = oExtras.length ? oExtras.map((e, i) => `<span class="part">${esc(e.name)} · ${money(e.sum)} ₸<button type="button" data-i="${i}" aria-label="Убрать расход">×</button></span>`).join('') + `<span class="status">итого ${money(oExtras.reduce((t, e) => t + e.sum, 0))} ₸</span>` : '<span class="status">Расходов нет.</span>';
+  $('oExtras').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { oExtras.splice(+b.dataset.i, 1); drawOrderForm(); });
   $('oCur').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === ordCur)));
   $('oRateF').hidden = ordCur !== '₽';
   const f = formOrder();
   const line = (t, v, cls) => `<span>${t}</span><span class="r ${cls || ''}">${v}</span>`;
-  if (role !== 'owner') { $('oCalc').innerHTML = f.price == null ? '<span>Укажите цену заказа, чтобы увидеть свою зарплату.</span><span></span>' : line('Пластик', '−' + money(f.material) + ' ₸') + (f.desT ? line('Дизайн', '−' + money(f.desT) + ' ₸') : '') + line('Остаток', money(f.net) + ' ₸') + line('Моя зарплата ' + f.amirPct + '%', money(f.amir) + ' ₸', 'tot'); return; }
-  if (limited) { $('oCalc').innerHTML = f.price == null ? '<span>Укажите цену заказа, чтобы увидеть свою долю.</span><span></span>' : line('Пластик', '−' + money(f.material) + ' ₸') + (f.desT ? line('Дизайн', '−' + money(f.desT) + ' ₸') : '') + line('Остаток', money(f.net) + ' ₸') + line('Доля Асета ' + (f.share || 0) + '%', money(f.myShare) + ' ₸') + (f.isStaff ? line(DAT[f.staffName] + ' ' + f.amirPct + '%', money(f.amir) + ' ₸') : '') + (f.scan ? line('Скан: мне 50%', money(f.scanHalf) + ' ₸') : '') + (f.fullPaid ? line('Клиент', 'оплатил полностью') : f.pre ? line('Клиент ещё должен', money(Math.max(f.price + f.scan - f.pre, 0)) + ' ₸') : '') + line('Мне всего', money(f.partner) + ' ₸', 'tot'); return; }
+  if (role !== 'owner') { $('oCalc').innerHTML = f.price == null ? '<span>Укажите цену заказа, чтобы увидеть свою зарплату.</span><span></span>' : line('Пластик', '−' + money(f.material) + ' ₸') + (f.extraT ? line('Доп. расходы', '−' + money(f.extraT) + ' ₸') : '') + (f.desT ? line('Дизайн', '−' + money(f.desT) + ' ₸') : '') + line('Остаток', money(f.net) + ' ₸') + line('Моя зарплата ' + f.amirPct + '%', money(f.amir) + ' ₸', 'tot'); return; }
+  if (limited) { $('oCalc').innerHTML = f.price == null ? '<span>Укажите цену заказа, чтобы увидеть свою долю.</span><span></span>' : line('Пластик', '−' + money(f.material) + ' ₸') + (f.extraT ? line('Доп. расходы', '−' + money(f.extraT) + ' ₸') : '') + (f.desT ? line('Дизайн', '−' + money(f.desT) + ' ₸') : '') + line('Остаток', money(f.net) + ' ₸') + line('Доля Асета ' + (f.share || 0) + '%', money(f.myShare) + ' ₸') + (f.isStaff ? line(DAT[f.staffName] + ' ' + f.amirPct + '%', money(f.amir) + ' ₸') : '') + (f.scan ? line('Скан: мне 50%', money(f.scanHalf) + ' ₸') : '') + (f.fullPaid ? line('Клиент', 'оплатил полностью') : f.pre ? line('Клиент ещё должен', money(Math.max(f.price + f.scan - f.pre, 0)) + ' ₸') : '') + line('Мне всего', money(f.partner) + ' ₸', 'tot'); return; }
   $('oCalc').innerHTML = f.price == null ? (f.designOnly ? line('Дизайн (мне)', money(f.desT) + ' ₸') + line('Мне всего', money(f.mine) + ' ₸', 'tot') + '<span>Цены пока нет: считается только дизайн.</span><span></span>' : '<span>Укажите цену заказа, чтобы посчитать доли.</span><span></span>') :
-    line('Пластик', '−' + money(f.material) + ' ₸') + (f.desT ? line(f.isMeDes ? 'Дизайн (мне)' : 'Дизайнеру', '−' + money(f.desT) + ' ₸') : '') +
+    line('Пластик', '−' + money(f.material) + ' ₸') + (f.extraT ? line('Доп. расходы', '−' + money(f.extraT) + ' ₸') : '') + (f.desT ? line(f.isMeDes ? 'Дизайн (мне)' : 'Дизайнеру', '−' + money(f.desT) + ' ₸') : '') +
     line('Остаток', money(f.net) + ' ₸') + line('Моя доля ' + (f.share || 0) + '%', money(f.myShare) + ' ₸') + (f.isStaff ? line(DAT[f.staffName] + ' ' + f.amirPct + '%', money(f.amir) + ' ₸') : '') + (f.scan ? line('Скан: ' + (f.isMeScan ? 'мне' : esc(f.scanner || 'сканировавшему')) + ' 50%', money(f.scanHalf) + ' ₸') : '') + line('Тимуру' + (f.scan ? ' (с половиной скана)' : ''), money(f.partner) + ' ₸') +
     (f.scan ? line('Скан (отдельно)', money(f.scan) + ' ₸') : '') + (f.fullPaid ? line('Клиент', 'оплатил полностью') : f.pre ? line('Клиент ещё должен', money(Math.max(f.price + f.scan - f.pre, 0)) + ' ₸') : '') + line('Мне всего', money(f.mine) + ' ₸', 'tot');
 }
@@ -2533,6 +2551,13 @@ function addItem() {
 $('oItAdd').onclick = addItem;
 ['oItName', 'oItQty'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addItem(); } }));
 function addPart() { const v = num($('oPartIn').value); if (v > 0) { oParts.push(v); $('oPartIn').value = ''; drawOrderForm(); } $('oPartIn').focus(); }
+function addExtra() {
+  const name = $('oExName').value.trim(), sm = num($('oExSum').value);
+  if (sm > 0) { oExtras.push({ name: name || 'Расход', sum: sm }); $('oExName').value = ''; $('oExSum').value = ''; drawOrderForm(); }
+  $((name && !(sm > 0)) ? 'oExSum' : 'oExName').focus();
+}
+$('oExAdd').onclick = addExtra;
+['oExName', 'oExSum'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addExtra(); } }));
 $('oPartAdd').onclick = addPart;
 $('oPartIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addPart(); } });
 $('oHand').onclick = async () => {
@@ -2551,6 +2576,7 @@ $('ordForm').addEventListener('submit', async e => {
   if (!$('oDate').value) return err('Укажите дату заказа.');
   if ($('oPartIn').value.trim()) addPart();
   if (num($('oItQty').value) > 0) addItem();
+  if (num($('oExSum').value) > 0) addExtra();
   const o = editing, d = fromIso($('oDate').value), mon = $('oDate').value.slice(0, 7);
   let no = o ? o.no : Math.max(0, ...p3().filter(x => x.month === mon).map(x => x.no)) + 1;
   const n = v => { const x = String(v).trim(); return x === '' ? '' : String(num(x)).replace('.', ','); };
@@ -2561,7 +2587,7 @@ $('ordForm').addEventListener('submit', async e => {
     'Цена пластика, ₸/г': n($('oPlPrice').value), 'Дизайнер': $('oDes').value.trim(), 'Оплата дизайнеру': n($('oDesPay').value),
     'Валюта': $('oDesPay').value.trim() ? ordCur : '', 'Курс ₽→₸': n($('oRate').value), 'Доля Асета, %': n($('oShare').value),
     'Рассчитались': $('oPaid').checked ? (o && o.paid ? o.paid : fmtDate(new Date())) : '', 'Примечание': $('oNote').value.trim(),
-    'Источник': o ? (o.src || 'Приложение') : 'Приложение', 'Состав (готово/всего)': itemsText(oItems),
+    'Источник': o ? (o.src || 'Приложение') : 'Приложение', 'Состав (готово/всего)': itemsText(oItems), 'Доп. расходы': extrasText(oExtras),
     'Обработал': $('oHandler').value, 'Доля Амира, %': $('oHandler').value ? String(o && o.isStaff && o.staffName === $('oHandler').value ? o.amirPct : defHelperPct($('oHandler').value)).replace('.', ',') : '' };
   $('oSave').disabled = true; $('oSave').textContent = 'Сохраняю…';
   try {
