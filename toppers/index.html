@@ -134,6 +134,27 @@ a.btn { display: block; text-align: center; text-decoration: none; }
 .pbar i { display: block; height: 100%; background: var(--ok); border-radius: 99px; }
 footer { color: var(--muted); font-size: 13px; text-align: center; padding: 26px 0 0; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.promo { background: linear-gradient(135deg, #C8324F, #E8553B); color: #fff; border-radius: 22px; padding: 18px 18px 16px; margin: 14px 0 12px; box-shadow: 0 8px 24px rgba(200,50,79,.28); position: relative; overflow: hidden; }
+.promo-tag { display: inline-block; background: #FFE066; color: #5A1020; font: 800 13px/1 'Unbounded','Golos Text',sans-serif; padding: 7px 12px; border-radius: 99px; letter-spacing: .04em; margin-bottom: 10px; }
+.promo-main { font: 700 22px/1.2 'Unbounded','Golos Text',sans-serif; margin-bottom: 8px; }
+.promo-main b { color: #FFE066; }
+.promo p { margin: 0 0 12px; font-size: 15px; opacity: .96; }
+.promo-ex { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-weight: 700; font-size: 14px; }
+.promo-ex span { background: rgba(255,255,255,.2); padding: 8px 12px; border-radius: 12px; }
+.promo-ex span.g { background: #FFE066; color: #5A1020; }
+.promo-ex i { font-style: normal; font-weight: 800; }
+.deals { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.deal { background: #fff; border: 2px solid var(--accent); border-radius: 16px; padding: 12px 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.deal small { flex-basis: 100%; color: var(--muted); font-size: 13px; }
+.deal s { color: #8a7a72; font-size: 16px; text-decoration-thickness: 2px; text-decoration-color: var(--accent); }
+.deal b { color: var(--accent); font: 800 24px/1 'Unbounded','Golos Text',sans-serif; }
+.deal em { font-style: normal; background: var(--accent); color: #fff; font-weight: 800; font-size: 12px; padding: 4px 8px; border-radius: 99px; }
+.pic { position: relative; }
+.pic .sale { position: absolute; left: 8px; top: 8px; background: var(--accent); color: #fff; font-weight: 800; font-size: 12px; padding: 4px 8px; border-radius: 99px; z-index: 2; }
+.pr s { color: #8a7a72; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+.pr b { color: var(--accent); font-weight: 800; font-size: 16px; }
+.bar .left.ok { font-weight: 700; }
 </style>
 <!-- Meta Pixel Code -->
 <script>
@@ -168,9 +189,20 @@ src="https://www.facebook.com/tr?id=1158799490422909&ev=PageView&noscript=1"
   <main id="vCat">
     <section class="hero">
       <h2>Выберите фигурки — <em>остальное сделаем мы</em></h2>
+    <div class="promo">
+      <div class="promo-tag">🔥 АКЦИЯ</div>
+      <div class="promo-main">Каждые 500 топперов — <b>+100 в подарок</b></div>
+      <p>Выбрали 500 штук — следующие 100 любых фигурок бесплатно. Набрали 1000 — ещё 100 в подарок, и так далее. Подарочные фигурки вы выбираете сами.</p>
+      <div class="promo-ex"><span>500 платных</span><i>+</i><span class="g">100 в подарок</span><i>=</i><span>600 шт за 25 000 ₸</span></div>
+    </div>
+    <div class="deals">
+      <div class="deal"><small>Цена за штуку</small><s>60 ₸</s><b>50 ₸</b><em>−17%</em></div>
+      <div class="deal"><small>Минимальный заказ</small><s>15 000 ₸</s><b>10 000 ₸</b></div>
+      <div class="deal"><small>Бесплатная доставка</small><b>от 50 000 ₸</b></div>
+    </div>
       <div class="facts">
         <span>Любой топпер — <b id="fPrice"></b></span>
-        <span>Заказ от <b id="fMin"></b></span> <span>Каждые 500 шт — <b>+100 шт в подарок</b>, любые на выбор</span>
+        <span>Заказ от <b id="fMin"></b></span> 
         <span>Сборка от <b id="fDays"></b></span>
         <span>Оплата при получении или Kaspi</span>
         <span>Бесплатная доставка от <b>50 000 ₸</b></span>
@@ -181,7 +213,7 @@ src="https://www.facebook.com/tr?id=1158799490422909&ev=PageView&noscript=1"
       <input class="search" id="q" type="search" placeholder="Найти топпер…" autocomplete="off">
       <div class="cats" id="cats"></div>
     </div>
-    <p class="hint">Кнопки «+» и «−» меняют количество по 10 штук. Можно вписать своё число.</p>
+    <p class="hint">Кнопки «+» и «−» меняют количество по 10 штук. Можно вписать своё число. Подарочные 100 штук после каждых 500 тоже выбираете сами — просто добавляйте любые фигурки.</p>
     <div class="grid" id="grid"></div>
     <div class="empty" id="none" hidden>Ничего не нашлось. Попробуйте другое слово.</div>
   </main>
@@ -253,7 +285,9 @@ src="https://www.facebook.com/tr?id=1158799490422909&ev=PageView&noscript=1"
 const API = 'https://script.google.com/macros/s/AKfycbzZ0o3wrFxu0kd8qo-CfTKAUqZxCLjJoJZB-SFjKAEwdypnOmaK51VqtuYcUksJNSuP/exec';
 const PRICE = 50;          // ₸ за одну фигурку
 const BONUS_EVERY = 600, BONUS = 100; // каждые 600 выбранных шт = 500 платных + 100 в подарок (любые фигурки)
-const giftOf = n => Math.floor(n / BONUS_EVERY) * BONUS, sumOf = n => (n - giftOf(n)) * PRICE;
+const OLD_PRICE = 60;
+const giftOf = n => Math.floor(n / BONUS_EVERY) * BONUS + Math.min(Math.max(n % BONUS_EVERY - 500, 0), BONUS), sumOf = n => (n - giftOf(n)) * PRICE;
+function giftMsg(n) { const r = n % BONUS_EVERY, g = giftOf(n); if (r >= 500) return (r === 500 ? '🎉 Отлично, набрано 500! ' : '') + '🎁 Следующие ' + (BONUS_EVERY - r) + ' шт — бесплатно, выберите любые (в подарок: ' + (r - 500) + ' из ' + BONUS + ')'; if (g) return '🎁 В подарок уже ' + g + ' шт · до следующего подарка ещё ' + (500 - r) + ' шт'; return 'Минимальный заказ набран ✓ · наберите 500 шт — следующие 100 бесплатно'; }
 const MIN_SUM = 10000;     // минимальный заказ, ₸
 const FREE_DELIVERY = 50000; // от этой суммы доставка за наш счёт, ₸
 const MIN_DAYS = 3;        // минимум дней на сборку
@@ -312,16 +346,17 @@ function drawCats() {
   $('cats').innerHTML = list.map(c => `<button aria-pressed="${c === cat}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
   $('cats').querySelectorAll('button').forEach(b => b.onclick = () => { cat = b.dataset.c; drawCats(); drawGrid(); });
 }
+const SHUF = (() => { const a = CATALOG.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; })();   // «Все» — каждый раз в случайном порядке
 function drawGrid() {
   const q = query.trim().toLowerCase();
-  const list = CATALOG.filter(x => (cat === 'Все' || x.cat === cat) && (!q || x.name.toLowerCase().includes(q) || x.cat.toLowerCase().includes(q)));
+  const list = (cat === 'Все' ? SHUF : CATALOG).filter(x => (cat === 'Все' || x.cat === cat) && (!q || x.name.toLowerCase().includes(q) || x.cat.toLowerCase().includes(q)));
   $('none').hidden = list.length > 0;
   $('grid').innerHTML = list.map(x => {
     const n = cart[x.id] || 0;
     return `<article class="item${n ? ' on' : ''}" data-id="${x.id}">
       <div class="pic" style="background:${x.c || '#F3E6D8'}">${x.img ? `<img src="${esc(x.img)}" alt="${esc(x.name)}" loading="lazy">` : `<span aria-hidden="true">${x.e || '🎀'}</span>`}
-        ${DEMO ? '<span class="demo">пример</span>' : ''}<span class="cnt"${n ? '' : ' hidden'}>${n} шт</span></div>
-      <div class="meta"><div><div class="nm">${esc(x.name)}</div><div class="pr">${money(PRICE)} / шт</div></div>
+        ${DEMO ? '<span class="demo">пример</span>' : ''}<span class="sale">−17%</span><span class="cnt"${n ? '' : ' hidden'}>${n} шт</span></div>
+      <div class="meta"><div><div class="nm">${esc(x.name)}</div><div class="pr"><s>${money(OLD_PRICE)}</s> <b>${money(PRICE)}</b> / шт</div></div>
         <div class="qty"><button type="button" data-d="-10" aria-label="Убрать 10 штук: ${esc(x.name)}">−</button>
           <input type="number" inputmode="numeric" min="0" max="5000" value="${n || ''}" placeholder="0" aria-label="Количество: ${esc(x.name)}">
           <button type="button" data-d="10" aria-label="Добавить 10 штук: ${esc(x.name)}">+</button></div></div></article>`;
@@ -351,7 +386,7 @@ function drawBar() {
   const n = totalQty(), sum = sumOf(n), ok = sum >= MIN_SUM;
   $('bSum').textContent = n ? n + ' шт' + (giftOf(n) ? ' (' + giftOf(n) + ' в подарок)' : '') + ' · ' + money(sum) : 'Корзина пуста';
   $('bLeft').className = 'left' + (ok ? ' ok' : '');
-  $('bLeft').textContent = ok ? (giftOf(n) ? '🎁 ' + giftOf(n) + ' шт в подарок · до следующего подарка ещё ' + (BONUS_EVERY - n % BONUS_EVERY) + ' шт' : 'Минимальный заказ набран ✓ · до подарка (100 шт) ещё ' + (BONUS_EVERY - n) + ' шт') : n ? 'До заказа ещё ' + money(MIN_SUM - sum) + ' (' + (MIN_QTY - n) + ' шт)' : 'Минимальный заказ — ' + money(MIN_SUM);
+  $('bLeft').textContent = ok ? giftMsg(n) : n ? 'До заказа ещё ' + money(MIN_SUM - sum) + ' (' + (MIN_QTY - n) + ' шт)' : 'Минимальный заказ — ' + money(MIN_SUM);
   $('bProg').style.width = Math.min(100, sum / MIN_SUM * 100) + '%'; $('bProg').className = ok ? 'ok' : '';
   $('bGo').disabled = !ok;
 }
