@@ -609,6 +609,8 @@ td.mine { color: var(--accent); font-weight: 600; }
 .pr-row.pr-busy, .op.pr-busy { opacity: .55; }
 .pr-row.pr-out, .op.pr-out { opacity: 0; }
 .pr-row + .pr-row { border-top: 1px solid var(--line); }
+.pr-offer { margin: 0 14px 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.pr-offer .pr-offer-b { display: flex; gap: 8px; flex-wrap: wrap; }
 .pr-h { display: flex; justify-content: space-between; gap: 10px; }
 .pr-h span { font-family: var(--f-display); font-weight: 600; white-space: nowrap; }
 .pr-m { font-size: 12.5px; color: var(--muted); }
@@ -661,6 +663,7 @@ body.role-staff #navPrint .owner-tab, body.role-timur #navPrint .owner-tab { dis
     <div class="card pr-card" id="prBox" hidden>
       <h3 id="prTitle">Неразобранные печати</h3>
       <div class="hint">Печати с принтеров Тимура «на заказ», для которых я не смог сам найти заказ. Выберите заказ — граммы прибавятся к нему. Галочка «запомнить» — следующие печати с таким названием уйдут туда же сами.</div>
+      <div class="pr-offer" id="prOffer" hidden></div>
       <div class="ops" id="prList"></div>
     </div>
     <div class="card pr-card" id="prRem" hidden>
@@ -2161,6 +2164,26 @@ const prTs = p => { const m = String(p.start || '').match(/(\d{2})\.(\d{2})\.(\d
 /* Очередь действий с печатями: «Удалить», «Привязать» можно нажимать подряд на разных печатях.
    Каждая строка сразу помечается, всё выполняется по порядку, список обновляется один раз в конце. */
 const prJobs = [], prBusy = new Map(), prGone = new Set();
+/* После привязки (или пропуска) одной печати предлагаем сделать то же со всеми такими же неразобранными по названию */
+let prOffer = null;
+function drawOffer(un) {
+  const box = $('prOffer'); if (!box) return;
+  const hide = () => { box.hidden = true; box.innerHTML = ''; };
+  if (!prOffer || !prOffer.key || prJobs.length) return hide();
+  const same = un.filter(p => prKey(p.name) === prOffer.key && !prBusy.has(p.id));
+  if (!same.length) { prOffer = null; return hide(); }
+  const skip = prOffer.oid === '-', o = !skip && p3().find(x => x.id === prOffer.oid);
+  if (!skip && !o) { prOffer = null; return hide(); }
+  const g = same.reduce((t, p) => t + (p.grams || 0), 0), nm = esc(prKey(same[0].name) || same[0].name);
+  box.hidden = false;
+  box.innerHTML = `<div>Ещё ${same.length} ${(n => n % 10 === 1 && n % 100 !== 11 ? 'печать' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'печати' : 'печатей')(same.length)} «${nm}» (${money(g)} г) ждут привязки. ${skip ? 'Пропустить все?' : 'Привязать все к заказу №' + o.no + (o.client ? ' · ' + esc(o.client) : '') + '?'}</div>
+    <div class="pr-offer-b"><button class="btn sm" type="button" id="prOfferYes">${skip ? 'Пропустить все (' + same.length + ')' : 'Привязать все (' + same.length + ')'}</button><button class="btn sm ghost" type="button" id="prOfferNo">Нет</button></div>`;
+  $('prOfferNo').onclick = () => { prOffer = null; hide(); };
+  $('prOfferYes').onclick = () => {
+    const oid = prOffer.oid; prOffer = null; hide();
+    same.forEach(p => prQueue(p, oid === '-' ? 'del' : 'assign', () => assignPrint(p, oid, false)));
+  };
+}
 let prRunning = false;
 const prSel = id => `[data-pid="${CSS.escape(id)}"]`;
 function prMark(id) {
@@ -2228,6 +2251,7 @@ function renderPrints() {
   $('prInfo').hidden = !onPr; $('prBox').hidden = !onPr;
   $('prTitle').textContent = 'Ждёт привязки' + (un.length ? ' · ' + un.length : '');
   if (!un.length && $('prPager')) $('prPager').hidden = true;
+  drawOffer(un);
   if (!un.length) { $('prList').innerHTML = '<div class="empty" style="border:0">Всё привязано: неразобранных печатей нет.</div>'; return; }
   const act = p3().filter(o => o.open).sort((a, b) => (b.date || 0) - (a.date || 0));
   const opts = act.map(o => `<option value="${esc(o.id)}">№${o.no} ${esc((o.client ? o.client + ' — ' : '') + (o.desc || '').split('\n')[0]).slice(0, 70)} (${mLabel(o.month).toLowerCase()})</option>`).join('');
@@ -2251,7 +2275,7 @@ function renderPrints() {
     btn.onclick = () => {
       if (!sel.value) { sel.focus(); return; }
       const p = prints.find(x => x.id === el.dataset.pid), oid = sel.value, r = rem.checked;
-      prQueue(p, sel.value === '-' ? 'del' : 'assign', () => assignPrint(p, oid, r));
+      prQueue(p, sel.value === '-' ? 'del' : 'assign', async () => { const res = await assignPrint(p, oid, r); prOffer = { key: prKey(p.name), oid }; return res; });
     };
   });
   prBusy.forEach((v, id) => prMark(id));
