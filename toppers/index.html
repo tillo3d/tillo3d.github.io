@@ -170,7 +170,7 @@ src="https://www.facebook.com/tr?id=1158799490422909&ev=PageView&noscript=1"
       <h2>Выберите фигурки — <em>остальное сделаем мы</em></h2>
       <div class="facts">
         <span>Любой топпер — <b id="fPrice"></b></span>
-        <span>Заказ от <b id="fMin"></b></span> <span>От 500 шт — <b>+100 шт в подарок</b></span>
+        <span>Заказ от <b id="fMin"></b></span> <span>Каждые 500 шт — <b>+100 шт в подарок</b>, любые на выбор</span>
         <span>Сборка от <b id="fDays"></b></span>
         <span>Оплата при получении или Kaspi</span>
         <span>Бесплатная доставка от <b>50 000 ₸</b></span>
@@ -252,7 +252,8 @@ src="https://www.facebook.com/tr?id=1158799490422909&ev=PageView&noscript=1"
 /* ===== Настройки сайта ===== */
 const API = 'https://script.google.com/macros/s/AKfycbzZ0o3wrFxu0kd8qo-CfTKAUqZxCLjJoJZB-SFjKAEwdypnOmaK51VqtuYcUksJNSuP/exec';
 const PRICE = 50;          // ₸ за одну фигурку
-const BONUS_FROM = 500, BONUS = 100; // от 500 шт — 100 шт в подарок
+const BONUS_EVERY = 600, BONUS = 100; // каждые 600 выбранных шт = 500 платных + 100 в подарок (любые фигурки)
+const giftOf = n => Math.floor(n / BONUS_EVERY) * BONUS, sumOf = n => (n - giftOf(n)) * PRICE;
 const MIN_SUM = 10000;     // минимальный заказ, ₸
 const FREE_DELIVERY = 50000; // от этой суммы доставка за наш счёт, ₸
 const MIN_DAYS = 3;        // минимум дней на сборку
@@ -347,10 +348,10 @@ $('grid').addEventListener('focusout', e => { if (e.target.matches('.qty input')
 $('q').addEventListener('input', e => { query = e.target.value; drawGrid(); });
 
 function drawBar() {
-  const n = totalQty(), sum = n * PRICE, ok = sum >= MIN_SUM;
-  $('bSum').textContent = n ? n + ' шт' + (n >= BONUS_FROM ? ' +' + BONUS + ' в подарок' : '') + ' · ' + money(sum) : 'Корзина пуста';
+  const n = totalQty(), sum = sumOf(n), ok = sum >= MIN_SUM;
+  $('bSum').textContent = n ? n + ' шт' + (giftOf(n) ? ' (' + giftOf(n) + ' в подарок)' : '') + ' · ' + money(sum) : 'Корзина пуста';
   $('bLeft').className = 'left' + (ok ? ' ok' : '');
-  $('bLeft').textContent = ok ? (n >= BONUS_FROM ? '🎁 +' + BONUS + ' шт в подарок' : 'Минимальный заказ набран ✓ · до подарка ещё ' + (BONUS_FROM - n) + ' шт') : n ? 'До заказа ещё ' + money(MIN_SUM - sum) + ' (' + (MIN_QTY - n) + ' шт)' : 'Минимальный заказ — ' + money(MIN_SUM);
+  $('bLeft').textContent = ok ? (giftOf(n) ? '🎁 ' + giftOf(n) + ' шт в подарок · до следующего подарка ещё ' + (BONUS_EVERY - n % BONUS_EVERY) + ' шт' : 'Минимальный заказ набран ✓ · до подарка (100 шт) ещё ' + (BONUS_EVERY - n) + ' шт') : n ? 'До заказа ещё ' + money(MIN_SUM - sum) + ' (' + (MIN_QTY - n) + ' шт)' : 'Минимальный заказ — ' + money(MIN_SUM);
   $('bProg').style.width = Math.min(100, sum / MIN_SUM * 100) + '%'; $('bProg').className = ok ? 'ok' : '';
   $('bGo').disabled = !ok;
 }
@@ -372,9 +373,9 @@ function cartItems() { return Object.keys(cart).map(id => ({ id, n: byId[id].nam
 function drawLines() {
   const it = cartItems(), n = totalQty();
   $('coLines').innerHTML = it.map(x => `<div class="line"><span>${esc(x.n)}</span><span class="q">${x.q} шт</span><button type="button" data-rm="${x.id}" aria-label="Убрать: ${esc(x.n)}">✕</button></div>`).join('') +
-    `<div class="total"><span>Итого: ${n} шт${n >= BONUS_FROM ? ' + ' + BONUS + ' в подарок' : ''}</span><span>${money(n * PRICE)}</span></div>`;
-  $('cSend').disabled = n * PRICE < MIN_SUM;
-  if (n * PRICE < MIN_SUM) cErr('Минимальный заказ — ' + money(MIN_SUM) + '. Добавьте ещё ' + (MIN_QTY - n) + ' шт.'); else $('cErr').hidden = true;
+    `<div class="total"><span>Итого: ${n} шт${giftOf(n) ? ' (' + giftOf(n) + ' в подарок)' : ''}</span><span>${money(sumOf(n))}</span></div>`;
+  $('cSend').disabled = sumOf(n) < MIN_SUM;
+  if (sumOf(n) < MIN_SUM) cErr('Минимальный заказ — ' + money(MIN_SUM) + '. Добавьте ещё ' + (MIN_QTY - n) + ' шт.'); else $('cErr').hidden = true;
 }
 $('coLines').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; setQty(b.dataset.rm, 0); drawGrid(); drawLines(); });
 function cErr(t) { $('cErr').textContent = t; $('cErr').hidden = false; }
@@ -391,7 +392,7 @@ function closeCo() { $('coBg').hidden = true; document.body.style.overflow = '';
 $('coX').onclick = closeCo;
 $('coBg').addEventListener('click', e => { if (e.target === $('coBg') && !sending) closeCo(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('coBg').hidden && !sending) closeCo(); });
-const cartSum = () => cartItems().reduce((t, x) => t + x.q, 0) * PRICE;
+const cartSum = () => sumOf(cartItems().reduce((t, x) => t + x.q, 0));
 function drawDelivery() {
   $('fAddr').hidden = document.querySelector('input[name=get]:checked').value !== 'delivery';
   const s = cartSum();
@@ -453,7 +454,7 @@ $('form').addEventListener('submit', async e => {
   $('coForm').hidden = true; $('coDone').hidden = false;
   $('coDone').innerHTML = `<div style="font-size:44px">🎉</div><h2 style="justify-content:center">Заказ принят</h2>
     <p>Номер вашего заказа</p><div class="num big">${esc(res.number)}</div>
-    <p>${res.qty} шт${res.bonus ? ' + ' + res.bonus + ' в подарок' : ''} · <b>${money(res.sum)}</b> · к ${ru(date)}</p>
+    <p>${res.qty} шт${res.bonus ? ' (из них ' + res.bonus + ' в подарок)' : ''} · <b>${money(res.sum)}</b> · к ${ru(date)}</p>
     <div class="note">Сохраните номер: по нему и последним 4 цифрам телефона можно смотреть статус заказа. Мы напишем вам в WhatsApp для подтверждения.</div>
     ${pay === 'kaspi' ? `<div class="note" style="background:var(--ok-soft);color:var(--ok)">К оплате <b>${money(res.sum)}</b>. В комментарии к платежу укажите номер заказа <b>${esc(res.number)}</b>.<br><b>После оплаты обязательно пришлите чек нам в WhatsApp</b> — кнопка ниже.</div>` : ''}
     ${get === 'delivery' && res.sum < FREE_DELIVERY ? `<div class="note">Доставка за ваш счёт: стоимость сообщим в WhatsApp.</div>` : ''}
